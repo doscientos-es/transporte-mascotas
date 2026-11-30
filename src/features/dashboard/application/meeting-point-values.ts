@@ -14,5 +14,6 @@ export function stopFieldsFromMeetingPoint(point: SavedMeetingPoint) {
     latitude: String(point.latitude),
     longitude: String(point.longitude),
     indications: mergedStopInstructions(point.name, point.place),
+    clientVisible: point.clientVisible,
   }
 }

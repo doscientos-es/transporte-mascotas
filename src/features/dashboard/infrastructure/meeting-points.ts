@@ -14,10 +14,11 @@ type MeetingPointRow = {
   country: string
   latitude: number
   longitude: number
+  client_visible: boolean
 }
 
 const columns =
-  'id,name,locality,instructions,street,street_number,floor,postal_code,province,country,latitude,longitude'
+  'id,name,locality,instructions,street,street_number,floor,postal_code,province,country,latitude,longitude,client_visible'
 
 function mapMeetingPoint(row: MeetingPointRow): SavedMeetingPoint {
   return {
@@ -33,6 +34,7 @@ function mapMeetingPoint(row: MeetingPointRow): SavedMeetingPoint {
     country: row.country,
     latitude: row.latitude,
     longitude: row.longitude,
+    clientVisible: row.client_visible,
   }
 }
 
@@ -49,6 +51,7 @@ function rowFromMeetingPoint(point: Omit<SavedMeetingPoint, 'id'>) {
     country: point.country.trim() || 'España',
     latitude: point.latitude,
     longitude: point.longitude,
+    client_visible: point.clientVisible,
   }
 }
 

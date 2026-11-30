@@ -84,6 +84,7 @@ const stop = (id: string): DailyRouteStop => ({
   mapUrl: '',
   latitude: 40,
   longitude: -3,
+  clientVisible: false,
   minutes: 0,
   kind: 'parada',
   dwellMinutes: 15,
@@ -129,6 +130,7 @@ describe('updateDailyRouteStops', () => {
     await updateDailyRouteStops('route-1', [stop('second'), stop('first')])
 
     expect(updates.map(({ sequence }) => sequence)).toEqual([100000, 100001, 1, 2])
+    expect(updates.every(({ client_visible }) => client_visible === false)).toBe(true)
   })
 })
 
@@ -165,6 +167,7 @@ describe('duplicateRouteTemplate', () => {
           country: 'España',
           latitude: 39.47,
           longitude: -0.37,
+          clientVisible: false,
         },
       ],
     }
@@ -200,6 +203,7 @@ describe('duplicateRouteTemplate', () => {
             country: 'España',
             latitude: 39.47,
             longitude: -0.37,
+            client_visible: false,
           },
         ],
       },
@@ -285,6 +289,7 @@ describe('route template stop editing', () => {
       country: 'España',
       latitude: 41.45,
       longitude: 2.25,
+      clientVisible: false,
     })
 
     expect(updates).toEqual([
@@ -302,6 +307,7 @@ describe('route template stop editing', () => {
         country: 'España',
         latitude: 41.45,
         longitude: 2.25,
+        client_visible: false,
       },
     ])
   })

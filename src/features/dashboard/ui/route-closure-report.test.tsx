@@ -21,6 +21,8 @@ describe('route closure report', () => {
     )
     expect(markup).toContain('Ana')
     expect(markup).toContain('https://wa.me/34600123456')
+    expect(markup).toContain('route-closure-contact-card')
+    expect(markup).toContain('route-closure-report')
     expect(markup).toContain('Luis')
     expect(markup).toContain('No hay un teléfono válido')
     expect(markup).toContain('carmen@example.com')

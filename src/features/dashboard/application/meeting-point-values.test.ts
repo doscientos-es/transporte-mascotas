@@ -18,6 +18,7 @@ describe('stopFieldsFromMeetingPoint', () => {
         country: 'España',
         latitude: 37.9922,
         longitude: -1.1307,
+        clientVisible: false,
       }),
     ).toEqual({
       locality: 'Murcia',
@@ -30,6 +31,7 @@ describe('stopFieldsFromMeetingPoint', () => {
       latitude: '37.9922',
       longitude: '-1.1307',
       indications: 'Gasolinera · Junto a IKEA',
+      clientVisible: false,
     })
   })
 })

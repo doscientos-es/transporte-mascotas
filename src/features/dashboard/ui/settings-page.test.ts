@@ -21,6 +21,7 @@ describe('SettingsPage', () => {
       country: 'España',
       latitude: 37.9922,
       longitude: -1.1307,
+      clientVisible: true,
     }
     const markup = renderToStaticMarkup(
       createElement(SettingsPage, {
@@ -41,6 +42,7 @@ describe('SettingsPage', () => {
     expect(markup).toContain('Añadir punto')
     expect(markup).toContain('Gasolinera · Murcia')
     expect(markup).toContain('Junto a IKEA')
+    expect(markup).toContain('Visible para clientes')
     expect(markup).not.toContain('href="/ajustes/email"')
   })
 })

@@ -826,6 +826,7 @@ export function StopFormDialog({
   const [floor, setFloor] = useState(initialStop?.floor ?? '')
   const [latitude, setLatitude] = useState(initialStop?.latitude?.toString() ?? '')
   const [longitude, setLongitude] = useState(initialStop?.longitude?.toString() ?? '')
+  const [clientVisible, setClientVisible] = useState(initialStop?.clientVisible ?? false)
   const [indications, setIndications] = useState(
     mergedStopInstructions(initialStop?.alias, initialStop?.place),
   )
@@ -913,6 +914,7 @@ export function StopFormDialog({
     const point = meetingPoints.find((item) => item.id === id)
     if (!point) return
     const fields = stopFieldsFromMeetingPoint(point)
+    setClientVisible(fields.clientVisible)
     selectedAddressQuery.current = ''
     setAddressQuery('')
     setLocality(fields.locality)
@@ -947,6 +949,7 @@ export function StopFormDialog({
         minutes: Math.max(0, Number(minutesToNext) || 0),
         latitude: Number(latitude),
         longitude: Number(longitude),
+        clientVisible,
       })
     } catch (reason) {
       setError(
@@ -991,6 +994,23 @@ export function StopFormDialog({
                 </select>
               </Label>
             )}
+            <Label className="meeting-point-visibility form-span" htmlFor="stop-client-visible">
+              <input
+                id="stop-client-visible"
+                type="checkbox"
+                checked={clientVisible}
+                onChange={(event) => setClientVisible(event.target.checked)}
+                disabled={saving}
+              />
+              <span>
+                <strong>Visible para clientes</strong>
+                <small>
+                  {clientVisible
+                    ? 'Esta parada aparecerá en el portal de clientes.'
+                    : 'Esta parada se ocultará a los clientes; el personal asignado seguirá viendo la ruta.'}
+                </small>
+              </span>
+            </Label>
             {!editing && (
               <>
                 <div className="form-span relative" aria-busy={lookingUpAddress}>

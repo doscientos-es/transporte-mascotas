@@ -966,6 +966,128 @@
   margin: 0;
 }
 
+.route-closure-dialog {
+  display: flex !important;
+  min-height: 0 !important;
+  max-height: calc(100vh - 2rem) !important;
+  max-height: calc(100dvh - 2rem) !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+.route-closure-report {
+  display: grid;
+  min-height: 0;
+  gap: 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+}
+
+.route-closure-summary,
+.route-closure-section > p {
+  margin: 0;
+  color: #52604f;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.route-closure-section {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+}
+
+.route-closure-section > p {
+  color: #2c392a;
+  font-weight: 700;
+}
+
+.route-closure-contact-list {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.route-closure-contact-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #e4e9e2;
+  border-radius: 12px;
+  background: #f8faf7;
+}
+
+.route-closure-contact-details {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.route-closure-contact-card strong {
+  overflow-wrap: anywhere;
+  color: #243322;
+  font-size: 14px;
+}
+
+.route-closure-contact-card span {
+  overflow-wrap: anywhere;
+  color: #667263;
+  font-size: 12px;
+}
+
+.meeting-point-visibility {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #e1e8df;
+  border-radius: 10px;
+  background: #f7faf6;
+  cursor: pointer;
+}
+
+.meeting-point-visibility input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--primary);
+}
+
+.meeting-point-visibility > span {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.meeting-point-visibility strong {
+  color: #253324;
+  font-size: 13px;
+}
+
+.meeting-point-visibility small {
+  color: #687364;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.meeting-point-visibility-badge {
+  width: fit-content;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: #edf2eb;
+  color: #52604f;
+  font-size: 11px;
+  font-weight: 700;
+}
+
 .stop-form-submit {
   min-width: 150px;
 }

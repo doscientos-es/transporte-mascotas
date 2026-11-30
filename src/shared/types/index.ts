@@ -260,6 +260,8 @@ export interface RouteStop {
   country?: string
   latitude: number
   longitude: number
+  /** Whether this stop and its location may be shown to customers. */
+  clientVisible?: boolean
 }
 
 export interface SavedMeetingPoint {
@@ -275,6 +277,7 @@ export interface SavedMeetingPoint {
   country: string
   latitude: number
   longitude: number
+  clientVisible: boolean
 }
 
 export type DailyStopKind = 'parada' | 'recogida' | 'entrega'

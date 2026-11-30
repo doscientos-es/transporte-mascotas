@@ -27,6 +27,7 @@ const emptyDraft = (): MeetingPointDraft => ({
   country: 'España',
   latitude: '',
   longitude: '',
+  clientVisible: false,
 })
 
 const fields: Array<{ key: keyof MeetingPointDraft; label: string }> = [
@@ -131,7 +132,8 @@ export function MeetingPointsSettings({ meetingPoints, onSave, onDelete }: Props
         <h2>Puntos de encuentro</h2>
         <p>
           Guarda puntos habituales para rellenar sus datos al añadir paradas a rutas y plantillas.
-          Las rutas ya creadas no cambian al editar o eliminar un punto de esta biblioteca.
+          La visibilidad se copia a cada parada al usar el punto; las rutas ya creadas no cambian al
+          editar o eliminar un punto de esta biblioteca.
         </p>
       </div>
       <div className="meeting-points-actions">
@@ -164,6 +166,25 @@ export function MeetingPointsSettings({ meetingPoints, onSave, onDelete }: Props
                 />
               </label>
             ))}
+            <label className="meeting-point-visibility" htmlFor="meeting-point-client-visible">
+              <input
+                id="meeting-point-client-visible"
+                type="checkbox"
+                checked={draft.clientVisible}
+                onChange={(event) =>
+                  setDraft((current) => ({ ...current, clientVisible: event.target.checked }))
+                }
+                disabled={saving}
+              />
+              <span>
+                <strong>Visible para clientes</strong>
+                <small>
+                  {draft.clientVisible
+                    ? 'Los clientes podrán ver esta parada cuando se use en una ruta.'
+                    : 'Se ocultará a los clientes cuando se use en una ruta.'}
+                </small>
+              </span>
+            </label>
             <label className="settings-pricing-field" htmlFor="meeting-point-latitude">
               Latitud
               <Input
@@ -231,6 +252,9 @@ export function MeetingPointsSettings({ meetingPoints, onSave, onDelete }: Props
                 <strong>
                   <MapPin size={15} /> {point.name} · {point.locality}
                 </strong>
+                <span className="meeting-point-visibility-badge">
+                  {point.clientVisible ? 'Visible a clientes' : 'Oculto a clientes'}
+                </span>
                 <span>
                   {[
                     [point.street, point.streetNumber].filter(Boolean).join(' '),

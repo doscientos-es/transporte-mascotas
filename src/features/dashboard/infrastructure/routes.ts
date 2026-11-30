@@ -27,6 +27,7 @@ type StoredStop = {
   country: string
   latitude: number
   longitude: number
+  client_visible?: boolean | null
 }
 type TemplateRow = { id: string; name: string; color: string; route_template_stops: StoredStop[] }
 type DailyRouteRow = {
@@ -109,6 +110,7 @@ function mapStop(stop: StoredStop) {
     country: stop.country,
     latitude: stop.latitude,
     longitude: stop.longitude,
+    clientVisible: stop.client_visible ?? true,
   }
 }
 
@@ -176,6 +178,7 @@ export async function duplicateRouteTemplate(
         country: stop.country ?? 'España',
         latitude: stop.latitude ?? null,
         longitude: stop.longitude ?? null,
+        client_visible: stop.clientVisible ?? true,
       })),
     )
     if (stopsError) {
@@ -228,6 +231,7 @@ export async function addRouteTemplateStop(
       country: stop.country ?? 'España',
       latitude: stop.latitude ?? null,
       longitude: stop.longitude ?? null,
+      client_visible: stop.clientVisible ?? true,
     })
   if (error) throw error
 }
@@ -252,6 +256,7 @@ export async function updateRouteTemplateStop(
       country: stop.country ?? 'España',
       latitude: stop.latitude ?? null,
       longitude: stop.longitude ?? null,
+      client_visible: stop.clientVisible ?? true,
     })
     .eq('id', stop.id)
     .eq('route_template_id', templateId)
@@ -319,7 +324,7 @@ export async function loadRouteTemplates() {
   const { data, error } = await requireSupabase()
     .from('route_templates')
     .select(
-      'id,name,color,route_template_stops(id,sequence,locality,meeting_point,map_url,minutes_to_next,stop_alias,street,street_number,floor,postal_code,province,country,latitude,longitude)',
+      'id,name,color,route_template_stops(id,sequence,locality,meeting_point,map_url,minutes_to_next,stop_alias,street,street_number,floor,postal_code,province,country,latitude,longitude,client_visible)',
     )
     .order('name')
   if (error) throw error
@@ -360,7 +365,7 @@ export async function loadDailyRoutes() {
       database
         .from('daily_routes')
         .select(
-          'id,route_template_id,service_date,start_time,status,closed_at,route_direction,daily_route_stops(id,sequence,locality,meeting_point,map_url,minutes_to_next,stop_alias,street,street_number,floor,postal_code,province,country,latitude,longitude,stop_kind,dwell_minutes,action_order)',
+          'id,route_template_id,service_date,start_time,status,closed_at,route_direction,daily_route_stops(id,sequence,locality,meeting_point,map_url,minutes_to_next,stop_alias,street,street_number,floor,postal_code,province,country,latitude,longitude,client_visible,stop_kind,dwell_minutes,action_order)',
         )
         .order('service_date'),
       database
@@ -544,6 +549,7 @@ export async function saveDailyRoute(route: DailyRoute, template: RouteTemplate,
         country: stop.country ?? 'España',
         latitude: stop.latitude ?? null,
         longitude: stop.longitude ?? null,
+        client_visible: stop.clientVisible ?? true,
         stop_kind: stop.kind,
         dwell_minutes: stop.dwellMinutes,
       })),
@@ -652,6 +658,7 @@ export async function updateDailyRouteStops(routeId: string, stops: DailyRouteSt
           country: stop.country ?? 'España',
           latitude: stop.latitude ?? null,
           longitude: stop.longitude ?? null,
+          client_visible: stop.clientVisible ?? true,
         })
         .eq('id', stop.id)
         .eq('daily_route_id', routeId)
@@ -683,6 +690,7 @@ export async function addDailyRouteStop(routeId: string, stop: DailyRouteStop, s
       country: stop.country ?? 'España',
       latitude: stop.latitude ?? null,
       longitude: stop.longitude ?? null,
+      client_visible: stop.clientVisible ?? true,
       stop_kind: stop.kind,
       dwell_minutes: stop.dwellMinutes,
     })

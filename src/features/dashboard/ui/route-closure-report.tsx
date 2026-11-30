@@ -5,31 +5,38 @@ import type { RouteClosureResult } from '../application/route-closure'
 
 export function RouteClosureReport({ result }: { result: RouteClosureResult }) {
   return (
-    <div>
-      <p>
+    <div className="route-closure-report">
+      <p className="route-closure-summary">
         {result.sent === null
           ? 'No se ha podido confirmar el envío de emails. Reintenta los avisos desde la ruta.'
           : `Emails enviados en este intento: ${result.sent}.`}
       </p>
       {result.failedRecipients.length > 0 && (
-        <div role="alert">
+        <section className="route-closure-section" role="alert">
           <p>No se han enviado estos emails. Reintenta los avisos desde la ruta:</p>
-          <ul>
+          <ul className="route-closure-contact-list">
             {result.failedRecipients.map((person) => (
-              <li key={person.email}>
-                {person.name || 'Sin nombre'} · {person.email}
+              <li className="route-closure-contact-card" key={person.email}>
+                <strong>{person.name || 'Sin nombre'}</strong>
+                <span>{person.email}</span>
               </li>
             ))}
           </ul>
-        </div>
+        </section>
       )}
       {result.missingEmails.length > 0 && (
-        <div>
+        <section className="route-closure-section">
           <p>Sin email válido; contacta por WhatsApp:</p>
-          <ul>
+          <ul className="route-closure-contact-list">
             {result.missingEmails.map((person, index) => (
-              <li key={`${person.name}-${person.phone}-${index}`}>
-                {person.name || 'Sin nombre'} · {person.phone || 'Sin teléfono'}{' '}
+              <li
+                className="route-closure-contact-card"
+                key={`${person.name}-${person.phone}-${index}`}
+              >
+                <div className="route-closure-contact-details">
+                  <strong>{person.name || 'Sin nombre'}</strong>
+                  <span>{person.phone || 'Sin teléfono'}</span>
+                </div>
                 <WhatsAppLink
                   phone={person.phone}
                   recipient={person.name}
@@ -39,7 +46,7 @@ export function RouteClosureReport({ result }: { result: RouteClosureResult }) {
               </li>
             ))}
           </ul>
-        </div>
+        </section>
       )}
     </div>
   )

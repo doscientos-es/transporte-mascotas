@@ -1279,7 +1279,7 @@ export function RoutesPage({
           if (!open) setClosureReport(null)
         }}
       >
-        <DialogContent>
+        <DialogContent className="dialog-card route-closure-dialog w-[calc(100%-2.5rem)]! max-w-115! p-6.5!">
           <DialogHeader>
             <DialogTitle>Ruta cerrada</DialogTitle>
             <DialogDescription>
