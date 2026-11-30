@@ -812,6 +812,7 @@ export function useDashboard(session: Session | null, role: AppRole) {
       country: values.country,
       latitude: values.latitude,
       longitude: values.longitude,
+      clientVisible: values.clientVisible,
     }
     try {
       await updateRouteTemplateStop(templateId, stop)

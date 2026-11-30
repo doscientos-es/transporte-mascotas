@@ -182,7 +182,16 @@ export async function loadUpcomingRoutes(): Promise<UpcomingRoute[]> {
 
 type PublicUpcomingRouteRow = Omit<UpcomingRouteRow, 'stops'> & {
   stops: Array<
-    Pick<RouteStop, 'id' | 'locality' | 'latitude' | 'longitude' | 'minutes' | 'dwellMinutes'>
+    Pick<
+      RouteStop,
+      | 'id'
+      | 'locality'
+      | 'latitude'
+      | 'longitude'
+      | 'minutes'
+      | 'dwellMinutes'
+      | 'arrivalOffsetMinutes'
+    >
   > | null
 }
 

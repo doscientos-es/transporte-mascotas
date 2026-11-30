@@ -251,6 +251,8 @@ export interface RouteStop {
   mapUrl: string
   minutes: number
   dwellMinutes?: number
+  /** Minutes from route departure, including preceding internal stops. */
+  arrivalOffsetMinutes?: number
   alias?: string
   street?: string
   streetNumber?: string
