@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { defaultTransportBoxCatalog } from '@/shared/application/transport-boxes'
 
+import { ClientVisibilityCheckbox } from './client-visibility-checkbox'
 import { SettingsPage } from './settings-page'
 
 describe('SettingsPage', () => {
@@ -44,5 +45,21 @@ describe('SettingsPage', () => {
     expect(markup).toContain('Junto a IKEA')
     expect(markup).toContain('Visible a clientes')
     expect(markup).not.toContain('href="/ajustes/email"')
+  })
+})
+
+describe('customer visibility checkbox', () => {
+  it.each([true, false])('renders the stored state: %s', (checked) => {
+    const markup = renderToStaticMarkup(
+      createElement(ClientVisibilityCheckbox, {
+        id: 'visibility',
+        checked,
+        disabled: false,
+        onChange: () => {},
+      }),
+    )
+    expect(markup).toContain('Visible para el cliente')
+    expect(markup).toMatch(/<label[^>]*for="visibility"/)
+    expect(markup.includes('checked=""')).toBe(checked)
   })
 })

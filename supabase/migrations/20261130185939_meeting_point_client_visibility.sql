@@ -1,5 +1,5 @@
 alter table public.route_meeting_points
-  add column client_visible boolean not null default false;
+  add column client_visible boolean not null default true;
 
 alter table public.route_template_stops
   add column client_visible boolean not null default true;
@@ -9,13 +9,11 @@ alter table public.daily_route_stops
 
 -- The saved-point catalogue and templates are administration data. Customers
 -- consume route stop projections through the RPCs below, not these tables.
-drop policy if exists "meeting points staff read" on public.route_meeting_points;
-create policy "meeting points admin read" on public.route_meeting_points
-  for select to authenticated using (public.is_admin());
+alter policy "meeting points staff read" on public.route_meeting_points
+  to authenticated using (public.is_admin());
 
-drop policy if exists "template stops read" on public.route_template_stops;
-create policy "template stops admin read" on public.route_template_stops
-  for select to authenticated using (public.is_admin());
+alter policy "template stops read" on public.route_template_stops
+  to authenticated using (public.is_admin());
 
 create or replace function public.list_upcoming_routes()
 returns table (
@@ -53,6 +51,7 @@ as $$
              'mapUrl', coalesce(stop.map_url, ''),
              'minutes', coalesce(stop.minutes_to_next, 0),
              'dwellMinutes', coalesce(stop.dwell_minutes, 0),
+             'arrivalOffsetMinutes', stop.arrival_offset_minutes,
              'alias', coalesce(stop.stop_alias, ''),
              'street', coalesce(stop.street, ''),
              'streetNumber', coalesce(stop.street_number, ''),
@@ -63,8 +62,17 @@ as $$
              'latitude', stop.latitude,
              'longitude', stop.longitude
            ) order by stop.sequence)
-           from public.daily_route_stops stop
-           where stop.daily_route_id = route.id and stop.client_visible
+           from (
+             -- Count every physical leg and dwell before filtering customer-visible rows.
+             select physical_stop.*,
+                    coalesce(sum(coalesce(physical_stop.minutes_to_next, 0)
+                               + coalesce(physical_stop.dwell_minutes, 0)) over (
+                      order by physical_stop.sequence rows between unbounded preceding and 1 preceding
+                    ), 0) as arrival_offset_minutes
+             from public.daily_route_stops physical_stop
+             where physical_stop.daily_route_id = route.id
+           ) stop
+           where stop.client_visible
          ), '[]'::jsonb),
          greatest(route.service_date, public.route_end_date(route.id))
   from public.daily_routes route
@@ -113,10 +121,20 @@ as $$
              'latitude', stop.latitude,
              'longitude', stop.longitude,
              'minutes', coalesce(stop.minutes_to_next, 0),
-             'dwellMinutes', coalesce(stop.dwell_minutes, 0)
+             'dwellMinutes', coalesce(stop.dwell_minutes, 0),
+             'arrivalOffsetMinutes', stop.arrival_offset_minutes
            ) order by stop.sequence)
-           from public.daily_route_stops stop
-           where stop.daily_route_id = route.id and stop.client_visible
+           from (
+             -- Count every physical leg and dwell before filtering customer-visible rows.
+             select physical_stop.*,
+                    coalesce(sum(coalesce(physical_stop.minutes_to_next, 0)
+                               + coalesce(physical_stop.dwell_minutes, 0)) over (
+                      order by physical_stop.sequence rows between unbounded preceding and 1 preceding
+                    ), 0) as arrival_offset_minutes
+             from public.daily_route_stops physical_stop
+             where physical_stop.daily_route_id = route.id
+           ) stop
+           where stop.client_visible
          ), '[]'::jsonb),
          greatest(route.service_date, public.route_end_date(route.id))
   from public.daily_routes route

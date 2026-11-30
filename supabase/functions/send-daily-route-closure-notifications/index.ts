@@ -11,7 +11,7 @@ type Notification = {
 type DailyRoute = {
   service_date: string
   route_templates: { name: string } | null
-  daily_route_stops: Array<{ locality: string; sequence: number }>
+  daily_route_stops: Array<{ locality: string; sequence: number; client_visible: boolean }>
 }
 
 Deno.serve(async (request) => {
@@ -64,7 +64,7 @@ async function dispatch(routeId?: string) {
 
 async function loadRoute(routeId: string) {
   const response = await rest(
-    `daily_routes?id=eq.${encodeURIComponent(routeId)}&select=service_date,route_templates(name),daily_route_stops(locality,sequence)`,
+    `daily_routes?id=eq.${encodeURIComponent(routeId)}&select=service_date,route_templates(name),daily_route_stops(locality,sequence,client_visible)&daily_route_stops.client_visible=eq.true`,
   )
   const [route] = (await response.json()) as DailyRoute[]
   if (!route) throw new Error('No se ha encontrado la ruta cerrada.')
@@ -87,6 +87,7 @@ function send(notification: Notification, route: DailyRoute) {
     }),
     routeName: route.route_templates?.name ?? 'Ruta',
     stops: route.daily_route_stops
+      .filter((stop) => stop.client_visible === true)
       .toSorted((left, right) => left.sequence - right.sequence)
       .map((stop) => stop.locality),
     portalUrl: appUrl ? `${appUrl}/mis-transportes` : null,

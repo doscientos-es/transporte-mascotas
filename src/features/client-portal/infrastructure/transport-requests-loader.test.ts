@@ -4,6 +4,7 @@ const { mocks } = vi.hoisted(() => ({
   mocks: {
     requireSupabase: vi.fn(),
     from: vi.fn(),
+    rpc: vi.fn(),
     select: vi.fn(),
     order: vi.fn(),
     eq: vi.fn(),
@@ -13,7 +14,12 @@ const { mocks } = vi.hoisted(() => ({
 
 vi.mock('@/shared/infrastructure/supabase', () => ({ requireSupabase: mocks.requireSupabase }))
 
-import { loadTransportRequests } from './transport-requests'
+import { deliveryMoment, pickupMoment } from '../application/transport-calendar'
+import {
+  loadPublicUpcomingRoutes,
+  loadTransportRequests,
+  loadUpcomingRoutes,
+} from './transport-requests'
 
 describe('loadTransportRequests filters', () => {
   beforeEach(() => {
@@ -43,5 +49,56 @@ describe('loadTransportRequests filters', () => {
 
     expect(mocks.eq).toHaveBeenCalledWith('requester_id', 'client-1')
     expect(mocks.in).not.toHaveBeenCalled()
+  })
+})
+
+describe('customer arrival offsets', () => {
+  it.each([
+    ['list_upcoming_routes', loadUpcomingRoutes],
+    ['list_public_transport_routes', loadPublicUpcomingRoutes],
+  ] as const)('uses physical times from %s without exposing internal stops', async (rpc, load) => {
+    mocks.requireSupabase.mockReturnValue({ rpc: mocks.rpc })
+    mocks.rpc.mockResolvedValue({
+      data: [
+        {
+          id: 'route',
+          service_date: '2026-11-30',
+          end_date: '2026-12-01',
+          start_time: '23:30:00',
+          localities: ['Madrid', 'Barcelona'],
+          stops: [
+            {
+              id: 'madrid',
+              locality: 'Madrid',
+              minutes: 30,
+              dwellMinutes: 10,
+              arrivalOffsetMinutes: 45,
+            },
+            {
+              id: 'barcelona',
+              locality: 'Barcelona',
+              minutes: 10,
+              dwellMinutes: 10,
+              arrivalOffsetMinutes: 140,
+            },
+          ],
+        },
+      ],
+      error: null,
+    })
+
+    const [route] = await load()
+    expect(mocks.rpc).toHaveBeenCalledWith(rpc)
+    expect(route.stops.map(({ locality }) => locality)).toEqual(['Madrid', 'Barcelona'])
+    expect(pickupMoment({ origin: 'Madrid', desiredDate: route.serviceDate }, route)).toEqual({
+      date: '2026-12-01',
+      time: '00:15',
+    })
+    expect(
+      deliveryMoment({ destination: 'Barcelona', desiredDate: route.serviceDate }, route),
+    ).toEqual({
+      date: '2026-12-01',
+      time: '01:50',
+    })
   })
 })

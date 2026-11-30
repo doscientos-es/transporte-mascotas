@@ -4,6 +4,9 @@ import { useState, type FormEvent } from 'react'
 
 import type { SavedMeetingPoint } from '@/shared/types'
 
+import { clientVisibilityForStop } from '../application/meeting-point-values'
+import { ClientVisibilityCheckbox } from './client-visibility-checkbox'
+
 type MeetingPointDraft = Omit<SavedMeetingPoint, 'id' | 'latitude' | 'longitude'> & {
   latitude: string
   longitude: string
@@ -28,7 +31,7 @@ const emptyDraft = (): MeetingPointDraft => ({
   country: 'España',
   latitude: '',
   longitude: '',
-  clientVisible: false,
+  clientVisible: clientVisibilityForStop(),
 })
 
 const fields: Array<{ key: MeetingPointTextField; label: string }> = [
@@ -167,26 +170,6 @@ export function MeetingPointsSettings({ meetingPoints, onSave, onDelete }: Props
                 />
               </label>
             ))}
-            <label className="meeting-point-visibility" htmlFor="meeting-point-client-visible">
-              <input
-                id="meeting-point-client-visible"
-                type="checkbox"
-                aria-label="Visible para clientes"
-                checked={draft.clientVisible}
-                onChange={(event) =>
-                  setDraft((current) => ({ ...current, clientVisible: event.target.checked }))
-                }
-                disabled={saving}
-              />
-              <span>
-                <strong>Visible para clientes</strong>
-                <small>
-                  {draft.clientVisible
-                    ? 'Los clientes podrán ver esta parada cuando se use en una ruta.'
-                    : 'Se ocultará a los clientes cuando se use en una ruta.'}
-                </small>
-              </span>
-            </label>
             <label className="settings-pricing-field" htmlFor="meeting-point-latitude">
               Latitud
               <Input
@@ -236,6 +219,12 @@ export function MeetingPointsSettings({ meetingPoints, onSave, onDelete }: Props
               {error}
             </p>
           )}
+          <ClientVisibilityCheckbox
+            id="meeting-point-client-visible"
+            checked={draft.clientVisible}
+            disabled={saving}
+            onChange={(clientVisible) => setDraft((current) => ({ ...current, clientVisible }))}
+          />
           <div className="settings-pricing-actions">
             <Button type="button" variant="outline" onClick={resetForm} disabled={saving}>
               <X size={16} /> Cancelar

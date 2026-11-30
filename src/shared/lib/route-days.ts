@@ -54,11 +54,12 @@ export function arrivalMoment(date: string, startTime: string, offsetMinutes: nu
 export function routeStopArrivals(
   date: string,
   startTime: string,
-  stops: Array<{ minutes: number; dwellMinutes?: number }>,
+  stops: Array<{ minutes: number; dwellMinutes?: number; arrivalOffsetMinutes?: number }>,
 ) {
   let elapsedMinutes = 0
 
   return stops.map((stop, index) => {
+    elapsedMinutes = stop.arrivalOffsetMinutes ?? elapsedMinutes
     const arrival = arrivalMoment(date, startTime, elapsedMinutes)
     if (index < stops.length - 1) elapsedMinutes += (stop.dwellMinutes ?? 0) + stop.minutes
     return arrival
