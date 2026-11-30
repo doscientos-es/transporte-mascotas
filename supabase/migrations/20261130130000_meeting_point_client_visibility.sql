@@ -1,5 +1,5 @@
 alter table public.route_meeting_points
-  add column client_visible boolean not null default false;
+  add column client_visible boolean not null default true;
 
 alter table public.route_template_stops
   add column client_visible boolean not null default true;
@@ -9,13 +9,11 @@ alter table public.daily_route_stops
 
 -- The saved-point catalogue and templates are administration data. Customers
 -- consume route stop projections through the RPCs below, not these tables.
-drop policy if exists "meeting points staff read" on public.route_meeting_points;
-create policy "meeting points admin read" on public.route_meeting_points
-  for select to authenticated using (public.is_admin());
+alter policy "meeting points staff read" on public.route_meeting_points
+  to authenticated using (public.is_admin());
 
-drop policy if exists "template stops read" on public.route_template_stops;
-create policy "template stops admin read" on public.route_template_stops
-  for select to authenticated using (public.is_admin());
+alter policy "template stops read" on public.route_template_stops
+  to authenticated using (public.is_admin());
 
 create or replace function public.list_upcoming_routes()
 returns table (

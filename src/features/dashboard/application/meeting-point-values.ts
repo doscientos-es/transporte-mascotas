@@ -2,6 +2,10 @@ import type { SavedMeetingPoint } from '@/shared/types'
 
 import { mergedStopInstructions } from './stop-instructions'
 
+export function clientVisibilityForStop(value?: boolean): boolean {
+  return value ?? true
+}
+
 export function stopFieldsFromMeetingPoint(point: SavedMeetingPoint) {
   return {
     locality: point.locality,
@@ -14,6 +18,6 @@ export function stopFieldsFromMeetingPoint(point: SavedMeetingPoint) {
     latitude: String(point.latitude),
     longitude: String(point.longitude),
     indications: mergedStopInstructions(point.name, point.place),
-    clientVisible: point.clientVisible,
+    clientVisible: clientVisibilityForStop(point.clientVisible),
   }
 }

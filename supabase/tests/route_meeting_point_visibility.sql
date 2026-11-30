@@ -21,6 +21,25 @@ values
   ('50000000-0000-4000-8000-0000000000f4', '20000000-0000-4000-8000-0000000000f1', 4, 'Barcelona', 41, -4, true, 10, 10),
   ('50000000-0000-4000-8000-0000000000f5', '20000000-0000-4000-8000-0000000000f1', 5, 'Privada final', 40, -3, false, 0, 15);
 
+-- Inserts that omit the optional flag keep all customer stops visible.
+insert into public.route_meeting_points (id, name, locality, latitude, longitude)
+values ('40000000-0000-4000-8000-0000000000e1', 'Punto por defecto', 'Localidad por defecto', 40, -3);
+insert into public.route_template_stops (id, route_template_id, sequence, locality, latitude, longitude)
+values ('30000000-0000-4000-8000-0000000000e1', '10000000-0000-4000-8000-0000000000f1', 2, 'Plantilla por defecto', 40, -3);
+insert into public.daily_routes (id, route_template_id, service_date, status)
+values ('20000000-0000-4000-8000-0000000000e1', '10000000-0000-4000-8000-0000000000f1', current_date + 12, 'activa');
+insert into public.daily_route_stops (id, daily_route_id, sequence, locality, latitude, longitude)
+values ('50000000-0000-4000-8000-0000000000e1', '20000000-0000-4000-8000-0000000000e1', 1, 'Visible por defecto', 40, -3);
+
+do $$
+begin
+  if not (select client_visible from public.route_meeting_points where id = '40000000-0000-4000-8000-0000000000e1')
+    or not (select client_visible from public.route_template_stops where id = '30000000-0000-4000-8000-0000000000e1')
+    or not (select client_visible from public.daily_route_stops where id = '50000000-0000-4000-8000-0000000000e1')
+  then raise exception 'New meeting points and route stops must be visible by default'; end if;
+end;
+$$;
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000f1', true);
 do $$

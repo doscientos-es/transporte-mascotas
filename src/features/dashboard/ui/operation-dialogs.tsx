@@ -68,12 +68,16 @@ import {
 } from '../application/letter-route-stops'
 import { validateManualLetterBreeds } from '../application/manual-letter-animals'
 import { manualLetterTotalCents } from '../application/manual-letter-total'
-import { stopFieldsFromMeetingPoint } from '../application/meeting-point-values'
+import {
+  clientVisibilityForStop,
+  stopFieldsFromMeetingPoint,
+} from '../application/meeting-point-values'
 import { letterRouteOptions, madridIsoDate } from '../application/route-order'
 import { mergedStopInstructions } from '../application/stop-instructions'
 import { isBoxAssignedToOtherLetter, letterBoxForRoute } from '../application/van'
 import { CalculationProgress } from './calculation-progress'
 import { ClientLookup } from './client-lookup'
+import { ClientVisibilityCheckbox } from './client-visibility-checkbox'
 import {
   PaperBand,
   PaperCell,
@@ -826,7 +830,9 @@ export function StopFormDialog({
   const [floor, setFloor] = useState(initialStop?.floor ?? '')
   const [latitude, setLatitude] = useState(initialStop?.latitude?.toString() ?? '')
   const [longitude, setLongitude] = useState(initialStop?.longitude?.toString() ?? '')
-  const [clientVisible, setClientVisible] = useState(initialStop?.clientVisible ?? false)
+  const [clientVisible, setClientVisible] = useState(
+    clientVisibilityForStop(initialStop?.clientVisible),
+  )
   const [indications, setIndications] = useState(
     mergedStopInstructions(initialStop?.alias, initialStop?.place),
   )
@@ -994,24 +1000,6 @@ export function StopFormDialog({
                 </select>
               </Label>
             )}
-            <Label className="meeting-point-visibility form-span" htmlFor="stop-client-visible">
-              <input
-                id="stop-client-visible"
-                type="checkbox"
-                aria-label="Visible para clientes"
-                checked={clientVisible}
-                onChange={(event) => setClientVisible(event.target.checked)}
-                disabled={saving}
-              />
-              <span>
-                <strong>Visible para clientes</strong>
-                <small>
-                  {clientVisible
-                    ? 'Esta parada aparecerá en el portal de clientes.'
-                    : 'Esta parada se ocultará a los clientes; el personal asignado seguirá viendo la ruta.'}
-                </small>
-              </span>
-            </Label>
             {!editing && (
               <>
                 <div className="form-span relative" aria-busy={lookingUpAddress}>
@@ -1251,6 +1239,12 @@ export function StopFormDialog({
                 {error}
               </p>
             )}
+            <ClientVisibilityCheckbox
+              id="stop-client-visible"
+              checked={clientVisible}
+              disabled={saving}
+              onChange={setClientVisible}
+            />
             <div className="stop-form-action-row">
               <Button variant="outline" type="button" disabled={saving} onClick={onClose}>
                 Cancelar
