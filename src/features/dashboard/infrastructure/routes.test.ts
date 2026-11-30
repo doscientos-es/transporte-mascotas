@@ -130,7 +130,9 @@ describe('updateDailyRouteStops', () => {
     await updateDailyRouteStops('route-1', [stop('second'), stop('first')])
 
     expect(updates.map(({ sequence }) => sequence)).toEqual([100000, 100001, 1, 2])
-    expect(updates.every(({ client_visible }) => client_visible === false)).toBe(true)
+    const visibilityUpdates = updates.filter((update) => 'client_visible' in update)
+    expect(visibilityUpdates).toHaveLength(2)
+    expect(visibilityUpdates.map(({ client_visible }) => client_visible)).toEqual([false, false])
   })
 })
 

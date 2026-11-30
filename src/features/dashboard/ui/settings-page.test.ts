@@ -42,7 +42,7 @@ describe('SettingsPage', () => {
     expect(markup).toContain('Añadir punto')
     expect(markup).toContain('Gasolinera · Murcia')
     expect(markup).toContain('Junto a IKEA')
-    expect(markup).toContain('Visible para clientes')
+    expect(markup).toContain('Visible a clientes')
     expect(markup).not.toContain('href="/ajustes/email"')
   })
 })

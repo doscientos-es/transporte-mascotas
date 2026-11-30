@@ -998,6 +998,7 @@ export function StopFormDialog({
               <input
                 id="stop-client-visible"
                 type="checkbox"
+                aria-label="Visible para clientes"
                 checked={clientVisible}
                 onChange={(event) => setClientVisible(event.target.checked)}
                 disabled={saving}

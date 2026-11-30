@@ -8,6 +8,7 @@ type MeetingPointDraft = Omit<SavedMeetingPoint, 'id' | 'latitude' | 'longitude'
   latitude: string
   longitude: string
 }
+type MeetingPointTextField = Exclude<keyof MeetingPointDraft, 'clientVisible'>
 
 type Props = {
   meetingPoints: SavedMeetingPoint[]
@@ -30,7 +31,7 @@ const emptyDraft = (): MeetingPointDraft => ({
   clientVisible: false,
 })
 
-const fields: Array<{ key: keyof MeetingPointDraft; label: string }> = [
+const fields: Array<{ key: MeetingPointTextField; label: string }> = [
   { key: 'name', label: 'Nombre del punto' },
   { key: 'locality', label: 'Localidad' },
   { key: 'street', label: 'Calle o vía' },
@@ -170,6 +171,7 @@ export function MeetingPointsSettings({ meetingPoints, onSave, onDelete }: Props
               <input
                 id="meeting-point-client-visible"
                 type="checkbox"
+                aria-label="Visible para clientes"
                 checked={draft.clientVisible}
                 onChange={(event) =>
                   setDraft((current) => ({ ...current, clientVisible: event.target.checked }))
