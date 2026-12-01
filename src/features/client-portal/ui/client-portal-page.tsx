@@ -142,6 +142,19 @@ export function ClientPortalPage({ session, profile, navigation }: Props) {
     }
   }, [refresh])
   useEffect(() => {
+    function handlePageShow(event: PageTransitionEvent) {
+      if (!event.persisted) return
+      setPayingRequestId(null)
+      void refresh().catch(() => {
+        setError(
+          'No hemos podido actualizar el estado del pago. Actualiza la página antes de reintentarlo.',
+        )
+      })
+    }
+    window.addEventListener('pageshow', handlePageShow)
+    return () => window.removeEventListener('pageshow', handlePageShow)
+  }, [refresh])
+  useEffect(() => {
     if (!notice) return
     const timeout = window.setTimeout(() => setNotice(''), 4000)
     return () => window.clearTimeout(timeout)
@@ -306,6 +319,7 @@ export function ClientPortalPage({ session, profile, navigation }: Props) {
           'No hemos podido confirmar si el intento de pago se inició. No vuelvas a pagar; actualiza el estado o contacta con Kache Envíos.',
         )
       }
+    } finally {
       setPayingRequestId(null)
     }
   }
@@ -318,6 +332,7 @@ export function ClientPortalPage({ session, profile, navigation }: Props) {
       window.location.assign(await payClientPaymentRequest(invoiceId))
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No se ha podido abrir el pago.')
+    } finally {
       setPayingRequestId(null)
     }
   }

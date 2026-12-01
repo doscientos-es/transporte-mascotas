@@ -33,6 +33,14 @@ export function PublicTransportRequestPage() {
   const [paying, setPaying] = useState(false)
   const initialRouteId = new URLSearchParams(window.location.search).get('ruta') ?? undefined
 
+  useEffect(() => {
+    function handlePageShow(event: PageTransitionEvent) {
+      if (event.persisted) setPaying(false)
+    }
+    window.addEventListener('pageshow', handlePageShow)
+    return () => window.removeEventListener('pageshow', handlePageShow)
+  }, [])
+
   const load = useCallback(async () => {
     setLoading(true)
     setError('')
@@ -75,6 +83,7 @@ export function PublicTransportRequestPage() {
           ? reason.message
           : 'Tu solicitud está guardada, pero no hemos podido abrir el pago. Reinténtalo.',
       )
+    } finally {
       setPaying(false)
     }
   }
