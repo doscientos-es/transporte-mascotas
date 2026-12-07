@@ -24,14 +24,28 @@ Deno.serve(async (request) => {
     })
     const [payment] = (await response.json()) as PreparedPayment[]
     if (!payment) return json({ error: 'No se ha podido preparar el enlace de pago.' }, 409)
-    if (payment.reused_existing_attempt)
-      return json(
-        {
-          error:
-            'Hay un intento de pago pendiente de confirmación. No inicies otro pago; actualiza tus transportes o contacta con Kache Envíos para revisar la operación.',
-        },
-        409,
+    if (!(Date.parse(payment.expires_at) > Date.now()))
+      return json({ error: 'El enlace de pago ha caducado. Contacta con Kache Envíos.' }, 410)
+
+    if (payment.reused_existing_attempt) {
+      // Only reopen the exact same order. Never generate a new order while the
+      // bank could still confirm this one. payment-redirect checks again before signing.
+      const currentAttemptResponse = await rest(
+        `transport_requests?id=eq.${encodeURIComponent(requestId)}&requester_id=eq.${encodeURIComponent(user.id)}&payment_merchant_order=eq.${encodeURIComponent(payment.merchant_order)}&select=payment_attempt_status,paid_at`,
       )
+      const [currentAttempt] = (await currentAttemptResponse.json()) as Array<{
+        payment_attempt_status: string
+        paid_at: string | null
+      }>
+      if (currentAttempt?.payment_attempt_status !== 'started' || currentAttempt.paid_at)
+        return json(
+          {
+            error:
+              'Hay un pago pendiente de confirmación o revisión. No vuelvas a pagar; consulta el estado de la reserva o contacta con Kache Envíos.',
+          },
+          409,
+        )
+    }
     const baseUrl = Deno.env.get('SUPABASE_URL')
     return json({
       paymentUrl: `${baseUrl}/functions/v1/payment-redirect?token=${encodeURIComponent(payment.public_token)}&kind=transport`,

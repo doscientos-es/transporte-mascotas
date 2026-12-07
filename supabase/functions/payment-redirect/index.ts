@@ -1,5 +1,5 @@
 import { cyberpacSignature, encodeMerchantParameters } from '../_shared/cyberpac.ts'
-import { corsHeaders, json, rest } from '../_shared/supabase.ts'
+import { corsHeaders, rest } from '../_shared/supabase.ts'
 
 type Payment = {
   merchant_order: string
@@ -15,6 +15,8 @@ type TransportRequest = {
   amount_cents: number
   status: string
   payment_expires_at: string
+  paid_at: string | null
+  payment_attempt_status: string
 }
 type PaymentForm = {
   endpoint: string
@@ -30,8 +32,9 @@ Deno.serve(async (request) => {
     const kind = url.searchParams.get('kind')
     const jsonFormat = url.searchParams.get('format') === 'json'
     if (!token || !/^[0-9a-f-]{36}$/i.test(token)) return page('Enlace de pago no válido.', 400)
+    if (kind !== null && kind !== 'transport') return page('Enlace de pago no válido.', 400)
     if (!jsonFormat) return paymentLaunchRedirect(token, kind)
-    if (kind === 'transport') return transportPaymentPage(token)
+    if (kind === 'transport') return await transportPaymentPage(token)
     const paymentResponse = await rest(
       `invoice_payments?public_token=eq.${encodeURIComponent(token)}&select=merchant_order,amount_cents,status,expires_at,invoice_id`,
     )
@@ -70,7 +73,7 @@ Deno.serve(async (request) => {
       parameters,
       signature,
     )
-    return json(paymentForm)
+    return paymentFormResponse(paymentForm)
   } catch (error) {
     console.error(
       'Cyberpac payment redirect failed',
@@ -82,16 +85,20 @@ Deno.serve(async (request) => {
 
 async function transportPaymentPage(token: string) {
   const response = await rest(
-    `transport_requests?payment_public_token=eq.${encodeURIComponent(token)}&select=id,payment_merchant_order,amount_cents,status,payment_expires_at`,
+    `transport_requests?payment_public_token=eq.${encodeURIComponent(token)}&select=id,payment_merchant_order,amount_cents,status,payment_expires_at,paid_at,payment_attempt_status`,
   )
   const [payment] = (await response.json()) as TransportRequest[]
   if (
     !payment ||
     payment.status !== 'pago_pendiente' ||
     !payment.payment_merchant_order ||
-    new Date(payment.payment_expires_at) <= new Date()
+    !Number.isSafeInteger(payment.amount_cents) ||
+    payment.amount_cents <= 0 ||
+    !(Date.parse(payment.payment_expires_at) > Date.now())
   )
     return page('Este enlace de pago ya no está disponible.', 410)
+  if (payment.paid_at || payment.payment_attempt_status !== 'started')
+    return page('El estado del pago ha cambiado. Consulta la reserva antes de volver a pagar.', 409)
   const config = configuration()
   const parameters = encodeMerchantParameters({
     DS_MERCHANT_AMOUNT: String(payment.amount_cents),
@@ -118,7 +125,7 @@ async function transportPaymentPage(token: string) {
     parameters,
     signature,
   )
-  return json(paymentForm)
+  return paymentFormResponse(paymentForm)
 }
 
 function paymentLaunchRedirect(token: string, kind: string | null) {
@@ -178,10 +185,21 @@ function createPaymentForm(
   }
 }
 
+function paymentFormResponse(form: PaymentForm) {
+  return new Response(JSON.stringify(form), {
+    headers: {
+      ...corsHeaders,
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store',
+    },
+  })
+}
+
 function page(message: string, status: number) {
   return new Response(message, {
     status,
     headers: {
+      ...corsHeaders,
       'content-type': 'text/plain; charset=utf-8',
       'cache-control': 'no-store',
     },
