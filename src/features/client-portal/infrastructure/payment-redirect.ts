@@ -1,6 +1,9 @@
+const fieldNames = ['Ds_SignatureVersion', 'Ds_MerchantParameters', 'Ds_Signature'] as const
+type FieldName = (typeof fieldNames)[number]
+
 export type PaymentRedirectForm = {
   endpoint: string
-  fields: Record<string, string>
+  fields: Record<FieldName, string>
 }
 
 export async function loadPaymentRedirectForm(token: string, kind?: 'transport') {
@@ -13,15 +16,55 @@ export async function loadPaymentRedirectForm(token: string, kind?: 'transport')
   url.searchParams.set('format', 'json')
   if (kind) url.searchParams.set('kind', kind)
 
-  const response = await fetch(url)
-  if (!response.ok) throw new Error('No se ha podido validar el enlace de pago.')
-  const form = (await response.json()) as Partial<PaymentRedirectForm>
+  let response: Response
+  try {
+    response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(12_000) })
+  } catch {
+    throw new Error(
+      'No se pudo conectar con el servicio de pago. Comprueba tu conexión y reintenta.',
+    )
+  }
+  if (response.status === 410)
+    throw new Error('Este enlace ya no está disponible. Consulta el estado de tu reserva.')
+  if (response.status === 409)
+    throw new Error('Consulta el estado de la reserva antes de volver a pagar.')
+  if (!response.ok) throw new Error('El servicio de pago no está disponible. Inténtalo más tarde.')
+
+  const invalidForm = 'La pasarela no ha devuelto un formulario válido.'
+  const form: unknown = await response.json().catch(() => null)
+  if (typeof form !== 'object' || form === null || !('endpoint' in form) || !('fields' in form))
+    throw new Error(invalidForm)
+  const endpoint = typeof form.endpoint === 'string' ? parseEndpoint(form.endpoint) : null
+  const fields = form.fields
   if (
-    typeof form.endpoint !== 'string' ||
-    !form.fields ||
-    typeof form.fields !== 'object' ||
-    Object.values(form.fields).some((value) => typeof value !== 'string')
+    !endpoint ||
+    endpoint.protocol !== 'https:' ||
+    endpoint.username ||
+    endpoint.password ||
+    typeof fields !== 'object' ||
+    fields === null ||
+    !fieldNames.every((name) => {
+      const field = (fields as Record<string, unknown>)[name]
+      return typeof field === 'string' && field.trim() !== ''
+    })
   )
-    throw new Error('La pasarela no ha devuelto un formulario válido.')
-  return form as PaymentRedirectForm
+    throw new Error(invalidForm)
+
+  const signedFields = fields as Record<FieldName, string>
+  return {
+    endpoint: endpoint.href,
+    fields: {
+      Ds_SignatureVersion: signedFields.Ds_SignatureVersion,
+      Ds_MerchantParameters: signedFields.Ds_MerchantParameters,
+      Ds_Signature: signedFields.Ds_Signature,
+    },
+  }
+}
+
+function parseEndpoint(value: string) {
+  try {
+    return new URL(value)
+  } catch {
+    return null
+  }
 }
