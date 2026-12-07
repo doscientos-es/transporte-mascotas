@@ -6,8 +6,18 @@ export type PaymentRedirectForm = {
   fields: Record<FieldName, string>
 }
 
+export class PaymentLinkError extends Error {
+  readonly reason: 'unavailable' | 'check-status'
+
+  constructor(message: string, reason: PaymentLinkError['reason']) {
+    super(message)
+    this.reason = reason
+  }
+}
+
 export async function loadPaymentRedirectForm(token: string, kind?: 'transport') {
-  if (!/^[0-9a-f-]{36}$/i.test(token)) throw new Error('Enlace de pago no válido.')
+  if (!/^[0-9a-f-]{36}$/i.test(token))
+    throw new PaymentLinkError('Enlace de pago no válido.', 'unavailable')
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
   if (!supabaseUrl) throw new Error('El servicio de pago no está disponible.')
 
@@ -25,9 +35,15 @@ export async function loadPaymentRedirectForm(token: string, kind?: 'transport')
     )
   }
   if (response.status === 410)
-    throw new Error('Este enlace ya no está disponible. Consulta el estado de tu reserva.')
+    throw new PaymentLinkError(
+      'Este enlace ya no está disponible. Consulta el estado de tu reserva.',
+      'unavailable',
+    )
   if (response.status === 409)
-    throw new Error('Consulta el estado de la reserva antes de volver a pagar.')
+    throw new PaymentLinkError(
+      'Consulta el estado de la reserva antes de volver a pagar.',
+      'check-status',
+    )
   if (!response.ok) throw new Error('El servicio de pago no está disponible. Inténtalo más tarde.')
 
   const invalidForm = 'La pasarela no ha devuelto un formulario válido.'

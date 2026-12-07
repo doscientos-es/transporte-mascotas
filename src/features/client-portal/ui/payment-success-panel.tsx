@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 
+import { whatsAppUrl } from '@/shared/application/whatsapp-phone'
 import type { TransportRequest } from '@/shared/types'
 
 import { formatDate, transportLocationMapsUrl } from '../application/route-maps'
@@ -28,6 +29,7 @@ type Props = {
   onDownloadInvoice: (requestId: string) => Promise<void>
   onDownloadCarriageLetter: (requestId: string) => Promise<void>
   onClose: () => void
+  onCheckStatus?: () => Promise<void>
 }
 
 type DocumentKind = 'invoice' | 'letter'
@@ -39,15 +41,35 @@ export function PaymentSuccessPanel({
   onDownloadInvoice,
   onDownloadCarriageLetter,
   onClose,
+  onCheckStatus,
 }: Props) {
   const [downloading, setDownloading] = useState<DocumentKind | null>(null)
   const [invoiceError, setInvoiceError] = useState('')
+  const [checking, setChecking] = useState(false)
+  const [checkError, setCheckError] = useState(false)
   const confirmed = request ? isConfirmedTransport(request.status) : false
   const paymentRecorded = Boolean(
     request?.paidAt ||
     request?.status === 'por_verificar' ||
     (request && isConfirmedTransport(request.status)),
   )
+
+  const declined = !paymentRecorded && request?.paymentAttemptStatus === 'failed'
+  const inReview = !paymentRecorded && request?.paymentAttemptStatus === 'review_required'
+  const supportUrl = whatsAppUrl('658604933', 'Hola, necesito comprobar el estado de un pago.')
+
+  async function checkStatus() {
+    if (!onCheckStatus || checking) return
+    setChecking(true)
+    setCheckError(false)
+    try {
+      await onCheckStatus()
+    } catch {
+      setCheckError(true)
+    } finally {
+      setChecking(false)
+    }
+  }
 
   async function downloadDocument(kind: DocumentKind) {
     if (!request || downloading) return
@@ -83,16 +105,26 @@ export function PaymentSuccessPanel({
             ? '¡Transporte confirmado!'
             : paymentRecorded
               ? 'Pago recibido; estamos confirmando tu reserva'
-              : confirming
-                ? 'Estamos comprobando el pago con CaixaBank'
-                : 'Aún no hemos podido confirmar el pago'}
+              : declined
+                ? 'El pago no se completó'
+                : inReview
+                  ? 'Necesitamos revisar el pago'
+                  : confirming
+                    ? 'Estamos comprobando el pago con CaixaBank'
+                    : 'Aún no hemos podido confirmar el pago'}
         </h2>
         <p>
-          {paymentRecorded && request
-            ? `El pago de ${formatCurrency(request.amountCents)} está registrado. No necesitas volver a pagar; te avisaremos cuando terminemos de confirmar el transporte.`
-            : confirming
-              ? 'CaixaBank nos ha devuelto a la aplicación y estamos contrastando la confirmación. No vuelvas a pagar mientras comprobamos el resultado.'
-              : 'No hemos recibido una confirmación final del banco. No vuelvas a iniciar el pago; contacta con Kache Envíos para que revisemos la operación.'}
+          {confirmed && request
+            ? `Tu transporte está confirmado. Importe: ${formatCurrency(request.amountCents)}.`
+            : paymentRecorded && request
+              ? `El pago de ${formatCurrency(request.amountCents)} está registrado. No necesitas volver a pagar.`
+              : declined
+                ? 'CaixaBank confirmó que este intento no se completó. Puedes reintentarlo desde la misma reserva.'
+                : inReview
+                  ? 'No vuelvas a pagar. Contacta con Kache Envíos para revisar la operación.'
+                  : confirming
+                    ? 'La confirmación puede tardar unos segundos. No vuelvas a pagar mientras la comprobamos.'
+                    : 'No hemos recibido una confirmación final del banco. Comprueba el estado o pide ayuda antes de pagar otra vez.'}
         </p>
       </div>
 
@@ -125,7 +157,13 @@ export function PaymentSuccessPanel({
               ) : (
                 <>
                   <RefreshCw className={confirming ? 'is-spinning' : ''} size={14} />{' '}
-                  {confirming ? 'Verificando con CaixaBank…' : 'Pendiente de conciliación'}
+                  {declined
+                    ? 'Pago no completado'
+                    : inReview
+                      ? 'En revisión'
+                      : confirming
+                        ? 'Verificando con CaixaBank…'
+                        : 'Pendiente de confirmación'}
                 </>
               )}
             </strong>
@@ -133,7 +171,7 @@ export function PaymentSuccessPanel({
         </div>
       )}
 
-      {request && (
+      {request && confirmed && (
         <div className="payment-success-actions">
           <Button
             type="button"
@@ -196,7 +234,7 @@ export function PaymentSuccessPanel({
           </a>
         </div>
       )}
-      {request && !confirmed && (
+      {request && paymentRecorded && !confirmed && (
         <p className="payment-success-hint">
           La factura y la carta de porte estarán disponibles en cuanto confirmemos la reserva.
           También podrás descargarlas desde Mis transportes.
@@ -212,13 +250,33 @@ export function PaymentSuccessPanel({
         {(paymentRecorded || confirmed) && (
           <li>Más adelante recibirás un email con la hora exacta y más detalles del transporte.</li>
         )}
-        <li>Ten a mano la documentación y la cartilla de tu mascota.</li>
+        {confirmed && <li>Ten a mano la documentación y la cartilla de tu mascota.</li>}
         <li>Puedes seguir el estado del transporte en todo momento desde Mis transportes.</li>
       </ul>
 
-      <Button type="button" variant="ghost" onClick={onClose}>
-        Ver mis transportes
-      </Button>
+      {checkError && (
+        <p role="alert">No se ha podido actualizar el estado. Comprueba tu conexión.</p>
+      )}
+      <div className="flex flex-wrap gap-3">
+        {!confirmed && !declined && onCheckStatus && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void checkStatus()}
+            disabled={checking || confirming}
+          >
+            {checking || confirming ? 'Comprobando…' : 'Comprobar estado'}
+          </Button>
+        )}
+        {!confirmed && !declined && !confirming && supportUrl && (
+          <a className="payment-success-link" href={supportUrl} target="_blank" rel="noreferrer">
+            Pedir ayuda
+          </a>
+        )}
+        <Button type="button" variant="ghost" onClick={onClose}>
+          Ver mis transportes
+        </Button>
+      </div>
     </section>
   )
 }

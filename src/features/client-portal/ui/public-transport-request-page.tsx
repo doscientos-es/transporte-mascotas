@@ -1,6 +1,6 @@
 import { Button, Card, CardContent } from '@doscientos/ui'
 import { CalendarDays, CheckCircle2, CreditCard, RefreshCw } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { ensureAnonymousClientSession, OptionalClientAccountCard } from '@/features/auth'
 import {
@@ -31,11 +31,15 @@ export function PublicTransportRequestPage() {
     null,
   )
   const [paying, setPaying] = useState(false)
+  const paymentLocked = useRef(false)
   const initialRouteId = new URLSearchParams(window.location.search).get('ruta') ?? undefined
 
   useEffect(() => {
     function handlePageShow(event: PageTransitionEvent) {
-      if (event.persisted) setPaying(false)
+      if (event.persisted) {
+        paymentLocked.current = false
+        setPaying(false)
+      }
     }
     window.addEventListener('pageshow', handlePageShow)
     return () => window.removeEventListener('pageshow', handlePageShow)
@@ -72,7 +76,8 @@ export function PublicTransportRequestPage() {
   }
 
   async function pay() {
-    if (!created) return
+    if (!created || paymentLocked.current) return
+    paymentLocked.current = true
     setPaying(true)
     setError('')
     try {
@@ -83,7 +88,7 @@ export function PublicTransportRequestPage() {
           ? reason.message
           : 'Tu solicitud está guardada, pero no hemos podido abrir el pago. Reinténtalo.',
       )
-    } finally {
+      paymentLocked.current = false
       setPaying(false)
     }
   }
@@ -100,11 +105,7 @@ export function PublicTransportRequestPage() {
       {error && (
         <div className="inline-feedback is-error" role="alert">
           <p>{error}</p>
-          {created ? (
-            <Button type="button" onClick={() => void pay()} disabled={paying}>
-              <CreditCard size={16} /> Reintentar pago
-            </Button>
-          ) : (
+          {!created && (
             <Button type="button" variant="outline" onClick={() => void load()} disabled={loading}>
               <RefreshCw className={loading ? 'is-spinning' : ''} size={16} /> Reintentar
             </Button>
@@ -154,32 +155,50 @@ export function PublicTransportRequestPage() {
         />
       )}
 
-      {created && !accountResult && (
-        <OptionalClientAccountCard
-          displayName={created.contact.contactName}
-          email={created.contact.contactEmail}
-          phone={created.contact.contactPhone}
-          title="Solicitud guardada. ¿Quieres crear una cuenta?"
-          description="Es opcional. Con una cuenta podrás seguir el transporte y guardar tus mascotas desde cualquier dispositivo."
-          skipLabel={paying ? 'Abriendo pago…' : 'Continuar al pago sin cuenta'}
-          busy={paying}
-          onSkip={() => void pay()}
-          onCreated={setAccountResult}
-        />
-      )}
-
-      {created && accountResult && (
-        <div className="inline-feedback" aria-live="polite">
-          <p>
-            <CheckCircle2 size={16} />{' '}
-            {accountResult === 'created'
-              ? 'Cuenta creada. Ya puedes completar el pago.'
-              : 'Te hemos enviado un correo para confirmar tu cuenta. Mientras tanto, puedes completar el pago.'}
-          </p>
-          <Button type="button" onClick={() => void pay()} disabled={paying}>
-            <CreditCard size={16} /> {paying ? 'Abriendo pago…' : 'Continuar al pago'}
-          </Button>
-        </div>
+      {created && (
+        <>
+          <Card className="table-card client-request-card">
+            <CardContent className="grid gap-3">
+              <h1 className="m-0 flex items-center gap-2 text-xl font-semibold">
+                <CheckCircle2 size={20} aria-hidden="true" /> Solicitud guardada
+              </h1>
+              <p>
+                Puedes pagar sin crear una cuenta. Si ya confirmaste el pago en CaixaBank, consulta
+                tu solicitud antes de volver a pagar.
+              </p>
+              <div className="flex flex-wrap items-center gap-4">
+                <Button type="button" onClick={() => void pay()} disabled={paying}>
+                  <CreditCard size={16} aria-hidden="true" />
+                  {paying ? 'Preparando el pago…' : 'Continuar al pago'}
+                </Button>
+                <a className="auth-flow-link" href="/mis-transportes">
+                  Ver mi solicitud
+                </a>
+              </div>
+              {accountResult && (
+                <output>
+                  {accountResult === 'created'
+                    ? 'Cuenta creada. Ya puedes acceder desde otro dispositivo.'
+                    : 'Revisa tu correo para confirmar la cuenta. Puedes pagar mientras tanto.'}
+                </output>
+              )}
+            </CardContent>
+          </Card>
+          {!accountResult && (
+            <details className="grid gap-3">
+              <summary className="cursor-pointer">Crear una cuenta (opcional)</summary>
+              <OptionalClientAccountCard
+                displayName={created.contact.contactName}
+                email={created.contact.contactEmail}
+                phone={created.contact.contactPhone}
+                title="Guarda tu solicitud en una cuenta"
+                description="Podrás consultar el transporte y tus mascotas desde cualquier dispositivo."
+                busy={paying}
+                onCreated={setAccountResult}
+              />
+            </details>
+          )}
+        </>
       )}
     </main>
   )

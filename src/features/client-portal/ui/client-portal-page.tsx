@@ -9,7 +9,7 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 
 import { OptionalClientAccountCard } from '@/features/auth'
 import {
@@ -66,7 +66,6 @@ export function ClientPortalPage({ session, profile, navigation }: Props) {
     replaceWithSection,
   } = navigation
   const routerLocation = useLocation()
-  const navigate = useNavigate()
   const navigationState = routerLocation.state as {
     preselectRouteId?: string
     paymentStatus?: 'ok' | 'ko'
@@ -98,6 +97,7 @@ export function ClientPortalPage({ session, profile, navigation }: Props) {
     attempts: number
   } | null>(null)
   const [invoicePaymentSuccess, setInvoicePaymentSuccess] = useState(false)
+  const [returnedPaymentId, setReturnedPaymentId] = useState<string | null>(null)
   const userId = session?.user.id
   const guestAccountEmail = session?.user.is_anonymous ? requests[0]?.contactEmail : undefined
 
@@ -110,26 +110,27 @@ export function ClientPortalPage({ session, profile, navigation }: Props) {
     }
   }
 
-  const refresh = useCallback(async () => {
-    if (!userId) return [] as TransportRequest[]
-    const [nextRoutes, nextRequests, nextBoxCatalog, nextPaymentRequests] = await Promise.all([
-      loadUpcomingRoutes(),
-      loadTransportRequests({ requesterId: userId }),
-      loadTransportBoxCatalog(),
-      loadMyPaymentRequests().catch(() => [] as ClientPaymentRequest[]),
-    ])
-    setPaymentRequests(nextPaymentRequests)
-    setRoutes(nextRoutes)
+  const refreshPayments = useCallback(async () => {
+    if (!userId) return
+    const nextRequests = await loadTransportRequests({ requesterId: userId })
     setRequests(nextRequests)
-    setBoxCatalog(nextBoxCatalog)
     setPendingPaymentRequestId((current) =>
       nextRequests.some((request) => request.id === current && request.status === 'pago_pendiente')
         ? current
         : null,
     )
-    setError('')
-    return nextRequests
   }, [userId])
+
+  const refresh = useCallback(async () => {
+    if (!userId) return
+    await Promise.all([
+      refreshPayments(),
+      loadUpcomingRoutes().then(setRoutes),
+      loadTransportBoxCatalog().then(setBoxCatalog),
+      loadMyPaymentRequests().then(setPaymentRequests, () => undefined),
+    ])
+    setError('')
+  }, [refreshPayments, userId])
 
   useEffect(() => {
     let active = true
@@ -144,16 +145,22 @@ export function ClientPortalPage({ session, profile, navigation }: Props) {
   useEffect(() => {
     function handlePageShow(event: PageTransitionEvent) {
       if (!event.persisted) return
-      setPayingRequestId(null)
-      void refresh().catch(() => {
-        setError(
-          'No hemos podido actualizar el estado del pago. Actualiza la página antes de reintentarlo.',
-        )
-      })
+      setLoading(true)
+      void refreshPayments()
+        .then(() => {
+          setPayingRequestId(null)
+          setError('')
+        })
+        .catch(() => {
+          setError(
+            'No hemos podido actualizar el estado del pago. Actualiza la página antes de reintentarlo.',
+          )
+        })
+        .finally(() => setLoading(false))
     }
     window.addEventListener('pageshow', handlePageShow)
     return () => window.removeEventListener('pageshow', handlePageShow)
-  }, [refresh])
+  }, [refreshPayments])
   useEffect(() => {
     if (!notice) return
     const timeout = window.setTimeout(() => setNotice(''), 4000)
@@ -165,65 +172,39 @@ export function ClientPortalPage({ session, profile, navigation }: Props) {
     navigateToRequestForm(preselectRouteId, { replace: true })
   }, [navigateToRequestForm, preselectRouteId])
   useEffect(() => {
-    if (!paymentStatus || !userId) return
-    void navigate(routerLocation.pathname, { replace: true, state: null })
-    if (paymentStatus === 'ok') {
-      replaceWithSection('mis-transportes')
-      if (paymentInvoiceId) {
-        setInvoicePaymentSuccess(true)
-      } else {
-        setPaymentSuccess({ requestId: paymentRequestId || null, attempts: 0 })
-      }
-      void refresh().catch(() => {
-        setError('El pago se ha recibido, pero no hemos podido actualizar el estado todavía.')
-      })
-    } else if (paymentStatus === 'ko') {
-      setError(
-        'Estamos comprobando el resultado con CaixaBank. No inicies otro pago hasta que confirmemos el estado.',
-      )
-      void refresh()
-        .then((currentRequests) => {
-          const request = currentRequests.find((item) => item.id === paymentRequestId)
-          if (request?.paymentAttemptStatus === 'failed')
-            setError(
-              'CaixaBank ha confirmado que el pago no se completó. Ya puedes volver a intentarlo.',
-            )
-          else
-            setError(
-              'Aún no podemos confirmar el resultado con CaixaBank. No vuelvas a iniciar el pago; actualiza el estado o contacta con Kache Envíos.',
-            )
-        })
-        .catch(() =>
-          setError(
-            'No hemos podido comprobar el resultado con CaixaBank. No vuelvas a iniciar el pago; contacta con Kache Envíos para revisar la operación.',
-          ),
-        )
+    if ((paymentStatus !== 'ok' && paymentStatus !== 'ko') || !userId) return
+    replaceWithSection('mis-transportes')
+    if (paymentInvoiceId) {
+      setInvoicePaymentSuccess(true)
+    } else {
+      setPaymentSuccess({ requestId: paymentRequestId || null, attempts: 0 })
+      setReturnedPaymentId(paymentRequestId || null)
     }
+    void refreshPayments().catch(() => undefined)
   }, [
-    navigate,
     paymentInvoiceId,
     paymentRequestId,
     paymentStatus,
-    refresh,
+    refreshPayments,
     replaceWithSection,
-    routerLocation.pathname,
     userId,
   ])
 
-  const successRequest = paymentSuccess
-    ? paymentSuccess.requestId
-      ? requests.find((request) => request.id === paymentSuccess.requestId)
-      : requests[0]
+  const successRequest = paymentSuccess?.requestId
+    ? requests.find((request) => request.id === paymentSuccess.requestId)
     : undefined
   const confirmingPayment = Boolean(
-    paymentSuccess &&
+    paymentSuccess?.requestId &&
     paymentSuccess.attempts < 10 &&
-    (!successRequest || !isConfirmedTransport(successRequest.status)),
+    (!successRequest ||
+      (!isConfirmedTransport(successRequest.status) &&
+        successRequest.paymentAttemptStatus !== 'failed' &&
+        successRequest.paymentAttemptStatus !== 'review_required')),
   )
   useEffect(() => {
     if (!confirmingPayment) return
     const timeout = window.setTimeout(() => {
-      void refresh()
+      void refreshPayments()
         .catch(() => undefined)
         .finally(() =>
           setPaymentSuccess((current) =>
@@ -232,7 +213,7 @@ export function ClientPortalPage({ session, profile, navigation }: Props) {
         )
     }, 3000)
     return () => window.clearTimeout(timeout)
-  }, [confirmingPayment, paymentSuccess?.attempts, refresh])
+  }, [confirmingPayment, paymentSuccess?.attempts, refreshPayments])
 
   async function downloadInvoice(requestId: string) {
     const { file, fileName } = await loadTransportInvoice(requestId)
@@ -276,6 +257,7 @@ export function ClientPortalPage({ session, profile, navigation }: Props) {
     setError('')
     try {
       await refresh()
+      setPayingRequestId(null)
     } catch {
       setError('No hemos podido actualizar tus datos. Comprueba tu conexión y vuelve a intentarlo.')
     } finally {
@@ -497,6 +479,10 @@ export function ClientPortalPage({ session, profile, navigation }: Props) {
           formatCurrency={formatCurrency}
           onDownloadInvoice={downloadInvoice}
           onDownloadCarriageLetter={downloadCarriageLetter}
+          onCheckStatus={async () => {
+            await refreshPayments()
+            setPaymentSuccess((current) => (current ? { ...current, attempts: 0 } : current))
+          }}
           onClose={() => setPaymentSuccess(null)}
         />
       )}
@@ -504,9 +490,8 @@ export function ClientPortalPage({ session, profile, navigation }: Props) {
       {section === 'mis-transportes' && invoicePaymentSuccess && (
         <output className="inline-feedback" aria-live="polite">
           <p>
-            <CheckCircle2 size={16} /> Hemos recibido la respuesta del pago. Estamos actualizando el
-            estado de tu factura; puede tardar unos segundos. Comprueba el estado antes de volver a
-            iniciar el pago.
+            <CheckCircle2 size={16} /> Volviste de CaixaBank. Comprueba el estado de la factura
+            antes de volver a pagar.
           </p>
           <Button
             type="button"
@@ -629,7 +614,7 @@ export function ClientPortalPage({ session, profile, navigation }: Props) {
                         </small>
                       </div>
                       <Button
-                        disabled={Boolean(payingRequestId)}
+                        disabled={loading || Boolean(payingRequestId)}
                         onClick={() => void continueClientPaymentRequest(paymentRequest.id)}
                       >
                         {payingRequestId === paymentRequest.id ? 'Abriendo pago…' : 'Pagar'}
@@ -649,6 +634,11 @@ export function ClientPortalPage({ session, profile, navigation }: Props) {
                       route={routes.find((route) => route.id === request.dailyRouteId)}
                       formatCurrency={formatCurrency}
                       payingRequestId={payingRequestId}
+                      paymentUpdating={loading}
+                      waitingForBank={
+                        request.id === returnedPaymentId &&
+                        request.paymentAttemptStatus === 'started'
+                      }
                       downloadingInvoiceId={downloadingInvoiceId}
                       downloadingLetterId={downloadingLetterId}
                       onContinuePayment={(requestId) => void continuePayment(requestId)}

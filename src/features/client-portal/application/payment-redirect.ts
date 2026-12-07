@@ -1,1 +1,1 @@
-export { loadPaymentRedirectForm } from '../infrastructure/payment-redirect'
+export { loadPaymentRedirectForm, PaymentLinkError } from '../infrastructure/payment-redirect'

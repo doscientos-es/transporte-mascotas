@@ -32,6 +32,8 @@ type Props = {
   route?: Pick<UpcomingRoute, 'serviceDate' | 'startTime' | 'endDate' | 'stops'>
   formatCurrency: (cents: number) => string
   payingRequestId: string | null
+  paymentUpdating?: boolean
+  waitingForBank?: boolean
   downloadingInvoiceId: string | null
   downloadingLetterId: string | null
   onContinuePayment: (requestId: string) => void
@@ -44,6 +46,8 @@ export function ClientTransportCard({
   route,
   formatCurrency,
   payingRequestId,
+  paymentUpdating = false,
+  waitingForBank = false,
   downloadingInvoiceId,
   downloadingLetterId,
   onContinuePayment,
@@ -62,7 +66,9 @@ export function ClientTransportCard({
   )
   const hint =
     request.status === 'pago_pendiente'
-      ? clientStatusHint(request.status, request.paymentAttemptStatus)
+      ? waitingForBank
+        ? 'Pendiente de respuesta de CaixaBank. Si ya confirmaste el pago, no lo repitas.'
+        : clientStatusHint(request.status, request.paymentAttemptStatus)
       : request.adminNote || (needsAttention ? clientStatusHint(request.status) : '')
 
   return (
@@ -122,11 +128,13 @@ export function ClientTransportCard({
       </dl>
 
       {request.status === 'pago_pendiente' &&
+        !request.paidAt &&
+        !waitingForBank &&
         canRetryTransportPayment(request.paymentAttemptStatus) && (
           <div className="ctr-actions">
             <Button
               size="sm"
-              disabled={Boolean(payingRequestId)}
+              disabled={paymentUpdating || Boolean(payingRequestId)}
               onClick={() => onContinuePayment(request.id)}
             >
               <CreditCard size={15} />{' '}
