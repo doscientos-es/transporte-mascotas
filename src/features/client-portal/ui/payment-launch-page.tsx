@@ -64,7 +64,9 @@ export function PaymentLaunchPage() {
       <section className="route-error-card w-full" aria-labelledby="payment-title">
         <div
           className={
-            state.kind === 'error' ? 'route-error-icon' : 'route-error-icon payment-launch-icon'
+            state.kind === 'error'
+              ? 'route-error-icon'
+              : 'route-error-icon border-[#cde1ca]! bg-[#eaf5e9]! text-[#236742]!'
           }
           aria-hidden="true"
         >
