@@ -755,7 +755,7 @@ export function ClientRequestForm({
                 Cerrar
               </Button>
               <Button type="button" onClick={() => void retryPayment()} disabled={sending}>
-                <CreditCard size={16} /> {sending ? 'Registrando pago…' : 'Reintentar pago'}
+                <CreditCard size={16} /> {sending ? 'Preparando el pago…' : 'Reintentar pago'}
               </Button>
             </div>
           </section>
@@ -1743,7 +1743,7 @@ export function ClientRequestForm({
               {adminMode ? <ClipboardCheck size={15} /> : <ShieldCheck size={15} />}{' '}
               {adminMode
                 ? 'Se crea sin cobro y queda pendiente de revisión por operaciones.'
-                : 'El pago queda registrado y la solicitud pasa directamente a revisión.'}
+                : 'En el siguiente paso podrás abrir CaixaBank. La solicitud pasa a revisión cuando se confirma el pago.'}
             </p>
           </section>
         )}
@@ -1784,10 +1784,10 @@ export function ClientRequestForm({
               {sending
                 ? adminMode
                   ? 'Creando solicitud…'
-                  : 'Registrando pago…'
+                  : 'Preparando el pago…'
                 : adminMode
                   ? 'Crear solicitud sin cobro'
-                  : 'Confirmar y pagar'}
+                  : 'Guardar y continuar al pago'}
             </Button>
           )}
         </div>

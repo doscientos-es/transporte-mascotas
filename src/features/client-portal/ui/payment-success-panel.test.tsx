@@ -71,4 +71,25 @@ describe('payment success notice', () => {
     )
     expect(pending).not.toContain('recibirás un email con la hora exacta')
   })
+  it('distinguishes a bank decline from an uncertain return', () => {
+    const markup = (paymentAttemptStatus: TransportRequest['paymentAttemptStatus']) =>
+      renderToStaticMarkup(
+        createElement(PaymentSuccessPanel, {
+          ...props,
+          request: { ...request, status: 'pago_pendiente', paymentAttemptStatus },
+          onCheckStatus: vi.fn(),
+        }),
+      )
+
+    const declined = markup('failed')
+    expect(declined).toContain('El pago no se completó')
+    expect(declined).toContain('desde la misma reserva')
+    expect(declined).not.toContain('Descargar factura')
+    const uncertain = markup('started')
+    expect(uncertain).toContain('Comprobar estado')
+    expect(uncertain).toContain('Pedir ayuda')
+    expect(uncertain).not.toContain('Tu transporte está confirmado')
+    expect(uncertain).not.toContain('Añadir a Google Calendar')
+    expect(markup('review_required')).toContain('No vuelvas a pagar')
+  })
 })
