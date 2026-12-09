@@ -54,6 +54,7 @@ import type {
   UpcomingRoute,
 } from '@/shared/types'
 
+import { hasValidAccompanyingDocument } from '../application/accompanying-documents'
 import { findNearestPickupStop, getCurrentLocation } from '../application/nearest-route-stop'
 import { payerIdentity } from '../application/request-payer'
 import { approximateArrivalPeriod } from '../application/route-arrival-window'
@@ -582,7 +583,7 @@ export function ClientRequestForm({
             fieldId: `animal-${animal.ordinal}-${oversized}`,
           }
       }
-      if (!values.accompanyingDocuments.length)
+      if (!hasValidAccompanyingDocument(values.accompanyingDocuments))
         return { message: 'Selecciona al menos un documento que aportarás para el viaje.' }
     }
     return { message: '' }
@@ -608,7 +609,10 @@ export function ClientRequestForm({
     // Pulsar Intro en un paso intermedio avanza de paso; solo el último envía la solicitud.
     if (step < steps.length - 1) return next()
     const stepResult = validateCurrentStep()
-    const message = stepResult.message || validateRoute()
+    const documentMessage = hasValidAccompanyingDocument(values.accompanyingDocuments)
+      ? ''
+      : 'Selecciona al menos un documento que aportarás para el viaje.'
+    const message = stepResult.message || documentMessage || validateRoute()
     if (message) return fail(message, stepResult.message ? stepResult.fieldId : undefined)
     setSending(true)
     setError('')

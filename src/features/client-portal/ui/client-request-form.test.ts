@@ -5,9 +5,23 @@ import { describe, expect, it, vi } from 'vitest'
 import { defaultTransportBoxCatalog } from '@/shared/application/transport-boxes'
 import type { UpcomingRoute } from '@/shared/types'
 
+import { hasValidAccompanyingDocument } from '../application/accompanying-documents'
 import { payerIdentity } from '../application/request-payer'
 import { ClientRequestForm, type RequestFormValues } from './client-request-form'
 import { validateRequestContactDetails } from './request-contact-validation'
+
+describe('ClientRequestForm accompanying documents', () => {
+  it.each([
+    { documents: [], valid: false },
+    { documents: ['cartilla_sanitaria'], valid: true },
+    { documents: ['microchip', 'pasaporte'], valid: true },
+    { documents: [], valid: false },
+  ])('requires at least one valid document: $documents', ({ documents, valid }) => {
+    expect(
+      hasValidAccompanyingDocument(documents as RequestFormValues['accompanyingDocuments']),
+    ).toBe(valid)
+  })
+})
 
 const route: UpcomingRoute = {
   id: 'route-1',
