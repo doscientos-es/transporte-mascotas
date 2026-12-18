@@ -11,7 +11,6 @@ import {
   Card,
   CardContent,
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -22,7 +21,7 @@ import {
   PopoverTrigger,
 } from '@doscientos/ui'
 import { ArrowDownUp, Mail, Pencil, Phone, ReceiptText, Trash2 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { readEnumParam, readPageParam } from '@/shared/lib/search-params'
 import type { Client, ClientInvoice, InvoicePayer, Letter, PaginatedResult } from '@/shared/types'
@@ -73,7 +72,7 @@ export function ClientsPage({
 }: {
   letters: Letter[]
   createRequestId: number
-  onSave: (client: Client | ClientInput) => Promise<void>
+  onSave: (client: Client | ClientInput) => Promise<Client>
   onDelete: (client: Client) => Promise<void>
   onOpenDocument: (invoice: ClientInvoice) => void
   onOpenLetter: (letterId: string) => void
@@ -133,8 +132,9 @@ export function ClientsPage({
   }, [direction, query, refreshKey, requestedPage, sort])
 
   useEffect(() => {
-    if (requestedPage > pageCount) updateParams({ pagina: pageCount === 1 ? undefined : pageCount })
-  }, [pageCount, requestedPage, updateParams])
+    if (!loading && !loadError && requestedPage > pageCount)
+      updateParams({ pagina: pageCount === 1 ? undefined : pageCount })
+  }, [loading, loadError, pageCount, requestedPage, updateParams])
 
   useEffect(() => {
     let active = true
@@ -222,7 +222,15 @@ export function ClientsPage({
   }
 
   async function save(client: Client | ClientInput) {
-    await onSave(client)
+    const saved = await onSave(client)
+    if ('id' in client) {
+      setSelected(saved)
+      setResult((current) => ({
+        ...current,
+        items: current.items.map((item) => (item.id === saved.id ? saved : item)),
+      }))
+      updateParams({ client: saved.id })
+    }
     setRefreshKey((current) => current + 1)
   }
 
@@ -297,27 +305,35 @@ export function ClientsPage({
                 <>
                   <div className="client-rows">
                     {result.items.map((client) => (
-                      <button
-                        type="button"
-                        className={`client-row ${selected?.id === client.id ? 'is-selected' : ''}`}
-                        key={client.id}
-                        onClick={() =>
-                          updateParams({ client: client.id, pagina: undefined }, false)
-                        }
-                      >
-                        <span className="client-initials">
-                          {client.fullName
-                            .split(' ')
-                            .slice(0, 2)
-                            .map((part) => part[0])
-                            .join('')
-                            .toUpperCase()}
-                        </span>
-                        <span>
-                          <strong>{client.fullName}</strong>
-                          <small>{client.city || client.email || 'Sin datos de contacto'}</small>
-                        </span>
-                      </button>
+                      <div className="flex min-w-0 items-center gap-1" key={client.id}>
+                        <button
+                          type="button"
+                          className={`client-row ${selected?.id === client.id ? 'is-selected' : ''}`}
+                          onClick={() => updateParams({ client: client.id }, false)}
+                        >
+                          <span className="client-initials" aria-hidden="true">
+                            {client.fullName
+                              .split(' ')
+                              .slice(0, 2)
+                              .map((part) => part[0])
+                              .join('')
+                              .toUpperCase()}
+                          </span>
+                          <span>
+                            <strong>{client.fullName}</strong>
+                            <small>{client.city || client.email || 'Sin datos de contacto'}</small>
+                          </span>
+                        </button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          className="min-h-10 px-2"
+                          aria-label={`Editar a ${client.fullName}`}
+                          onClick={() => setEditing(client)}
+                        >
+                          Editar
+                        </Button>
+                      </div>
                     ))}
                   </div>
                   <Pagination
@@ -343,13 +359,14 @@ export function ClientsPage({
                       <p>{selected.nif || 'NIF pendiente'}</p>
                     </div>
                     <div className="profile-actions">
-                      <button
+                      <Button
                         type="button"
-                        title="Editar cliente"
+                        variant="outline"
+                        className="min-h-10"
                         onClick={() => setEditing(selected)}
                       >
-                        <Pencil size={16} />
-                      </button>
+                        <Pencil size={16} /> Editar cliente
+                      </Button>
                       <button
                         type="button"
                         title="Eliminar cliente"
@@ -553,12 +570,17 @@ function ClientDialog({
   onSave: (client: Client | ClientInput) => Promise<void>
 }) {
   const [form, setForm] = useState<Client | ClientInput>(client ?? emptyClient)
+  const submitting = useRef(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const update = (field: keyof ClientInput, value: string) =>
+  const update = (field: keyof ClientInput, value: string) => {
+    setError('')
     setForm((current) => ({ ...current, [field]: value }))
+  }
   async function submit(event: React.FormEvent) {
     event.preventDefault()
+    if (submitting.current) return
+    submitting.current = true
     setSaving(true)
     setError('')
     try {
@@ -567,6 +589,7 @@ function ClientDialog({
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No se ha podido guardar el cliente.')
     } finally {
+      submitting.current = false
       setSaving(false)
     }
   }
@@ -574,33 +597,41 @@ function ClientDialog({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) onClose()
+        if (!open && !submitting.current) onClose()
       }}
     >
-      <DialogContent className="sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle>{client ? 'Editar cliente' : 'Nuevo cliente'}</DialogTitle>
-          <DialogDescription>
-            {client
-              ? 'Actualiza los datos de contacto y facturación del cliente.'
-              : 'Añade los datos de contacto y facturación del nuevo cliente.'}
-          </DialogDescription>
-        </DialogHeader>
-        <form className="client-form" onSubmit={(event) => void submit(event)}>
-          <ClientFields value={form} onChange={update} />
+      <DialogContent className="flex! max-h-[calc(100dvh-2rem)]! w-full! max-w-xl! flex-col overflow-hidden!">
+        <form className="flex min-h-0 flex-col gap-3" onSubmit={(event) => void submit(event)}>
+          <div className="min-h-0 overflow-y-auto overscroll-contain p-1">
+            <DialogHeader className="pr-8">
+              <DialogTitle>{client ? 'Editar cliente' : 'Nuevo cliente'}</DialogTitle>
+              <DialogDescription>
+                {client
+                  ? 'Los cambios no modifican las facturas ya emitidas.'
+                  : 'Añade los datos de contacto y facturación del nuevo cliente.'}
+              </DialogDescription>
+            </DialogHeader>
+            <fieldset disabled={saving} className="client-form client-editor min-w-0 border-0 p-0">
+              <ClientFields value={form} onChange={update} />
+            </fieldset>
+          </div>
           {error && (
-            <p className="form-error form-span" role="alert">
+            <p className="form-error" role="alert">
               {error}
             </p>
           )}
-          <DialogFooter className="form-span mt-2">
-            <DialogClose asChild>
-              <Button type="button" variant="outline" disabled={saving}>
-                Cancelar
-              </Button>
-            </DialogClose>
-            <Button type="submit" disabled={saving}>
-              {saving ? 'Guardando…' : 'Guardar cliente'}
+          <DialogFooter className="flex-row! flex-wrap justify-end border-t pt-3">
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-10"
+              disabled={saving}
+              onClick={onClose}
+            >
+              Cancelar
+            </Button>
+            <Button type="submit" className="min-h-10" disabled={saving}>
+              {saving ? 'Guardando…' : client ? 'Guardar cambios' : 'Guardar cliente'}
             </Button>
           </DialogFooter>
         </form>

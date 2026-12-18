@@ -177,42 +177,34 @@ export async function loadInvoicePage(
   return pageFrom<InvoiceRow, ClientInvoice>(data, toInvoice)
 }
 
-export async function createClient(client: Omit<Client, 'id' | 'createdAt'>) {
-  if (!supabase) throw new Error('Supabase no está configurado.')
-  const { data, error } = await supabase
-    .from('clients')
-    .insert({
-      full_name: client.fullName,
-      nif: client.nif,
-      email: client.email,
-      phone: client.phone,
-      address: client.address,
-      city: client.city,
-      postal_code: client.postalCode,
-    })
+export async function persistClient(client: Client | Omit<Client, 'id' | 'createdAt'>) {
+  const values = {
+    full_name: client.fullName.trim(),
+    nif: client.nif.trim(),
+    email: client.email.trim(),
+    phone: client.phone.trim(),
+    address: client.address.trim(),
+    city: client.city.trim(),
+    postal_code: client.postalCode.trim(),
+  }
+  if (!values.full_name) throw new Error('Indica el nombre o la razón social del cliente.')
+  const clients = requireSupabase().from('clients')
+  const mutation =
+    'id' in client ? clients.update(values).eq('id', client.id) : clients.insert(values)
+  const { data, error } = await mutation
     .select('id, full_name, nif, email, phone, address, city, postal_code, created_at')
     .single()
-  if (error) throw error
-  return toClient(data as ClientRow)
-}
-
-export async function updateClient(client: Client) {
-  if (!supabase) throw new Error('Supabase no está configurado.')
-  const { data, error } = await supabase
-    .from('clients')
-    .update({
-      full_name: client.fullName,
-      nif: client.nif,
-      email: client.email,
-      phone: client.phone,
-      address: client.address,
-      city: client.city,
-      postal_code: client.postalCode,
-    })
-    .eq('id', client.id)
-    .select('id, full_name, nif, email, phone, address, city, postal_code, created_at')
-    .single()
-  if (error) throw error
+  if (error?.code === '23505')
+    throw new Error(
+      'Ya existe un cliente con ese nombre. Revisa el nombre o busca su ficha en el directorio.',
+    )
+  if (error?.code === '42501')
+    throw new Error('Necesitas permisos de administración para guardar clientes.')
+  if (error?.code === 'PGRST116')
+    throw new Error(
+      'El cliente ya no existe o no tienes permiso para editarlo. Actualiza el directorio.',
+    )
+  if (error) throw new Error('No se ha podido guardar el cliente. Inténtalo de nuevo.')
   return toClient(data as ClientRow)
 }
 
