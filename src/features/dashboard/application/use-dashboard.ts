@@ -35,10 +35,9 @@ import {
 
 import {
   confirmManualInvoicePayment,
-  createClient,
   deleteClient,
+  persistClient,
   removePendingPaymentRequest as persistPaymentRequestRemoval,
-  updateClient,
 } from '../infrastructure/clients'
 import {
   cancelCarriageLetter,
@@ -1346,18 +1345,9 @@ export function useDashboard(session: Session | null, role: AppRole) {
 
   async function saveClient(client: Client | Omit<Client, 'id' | 'createdAt'>) {
     if (!session) throw new Error('Inicia sesión para guardar un cliente.')
-    try {
-      if ('id' in client) {
-        await updateClient(client)
-        toast('Cliente actualizado.')
-      } else {
-        await createClient(client)
-        toast('Cliente creado.')
-      }
-    } catch (error) {
-      toast(error instanceof Error ? error.message : 'No se ha podido guardar el cliente.')
-      throw error
-    }
+    const saved = await persistClient(client)
+    toast('id' in client ? 'Cliente actualizado.' : 'Cliente creado.')
+    return saved
   }
 
   async function removeClient(client: Client) {
